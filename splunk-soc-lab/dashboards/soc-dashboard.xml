@@ -1,0 +1,132 @@
+<form version="1.1" theme="dark">
+  <label>BOTS v1: Web Server Attack Investigation</label>
+  <description>SOC view of the imreallynotbatman.com incident. Data: Splunk BOTS v1 (index=botsv1). Keep the time range on All time; the events are from August 2016.</description>
+  <fieldset submitButton="false">
+    <input type="time" token="t">
+      <label>Time range</label>
+      <default>
+        <earliest>0</earliest>
+        <latest>now</latest>
+      </default>
+    </input>
+  </fieldset>
+
+  <row>
+    <panel>
+      <title>Requests to imreallynotbatman.com</title>
+      <single>
+        <search>
+          <query><![CDATA[index=botsv1 sourcetype=stream:http imreallynotbatman.com | stats count]]></query>
+          <earliest>$t.earliest$</earliest>
+          <latest>$t.latest$</latest>
+        </search>
+      </single>
+    </panel>
+    <panel>
+      <title>Suricata IDS alerts</title>
+      <single>
+        <search>
+          <query><![CDATA[index=botsv1 sourcetype=suricata | stats count]]></query>
+          <earliest>$t.earliest$</earliest>
+          <latest>$t.latest$</latest>
+        </search>
+      </single>
+    </panel>
+    <panel>
+      <title>Login form submissions</title>
+      <single>
+        <search>
+          <query><![CDATA[index=botsv1 sourcetype=stream:http http_method=POST form_data=*username* | stats count]]></query>
+          <earliest>$t.earliest$</earliest>
+          <latest>$t.latest$</latest>
+        </search>
+      </single>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Top sources contacting the website</title>
+      <chart>
+        <search>
+          <query><![CDATA[index=botsv1 sourcetype=stream:http imreallynotbatman.com | top limit=10 src_ip showperc=false]]></query>
+          <earliest>$t.earliest$</earliest>
+          <latest>$t.latest$</latest>
+        </search>
+        <option name="charting.chart">bar</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="charting.axisTitleX.text">Source IP</option>
+        <option name="charting.axisTitleY.text">Requests</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Requests to the website over time (top 5 sources)</title>
+      <chart>
+        <search>
+          <query><![CDATA[index=botsv1 sourcetype=stream:http imreallynotbatman.com | timechart count by src_ip limit=5 useother=true]]></query>
+          <earliest>$t.earliest$</earliest>
+          <latest>$t.latest$</latest>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.legend.placement">bottom</option>
+      </chart>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Top Suricata signatures</title>
+      <table>
+        <search>
+          <query><![CDATA[index=botsv1 sourcetype=suricata | top limit=10 alert.signature showperc=false]]></query>
+          <earliest>$t.earliest$</earliest>
+          <latest>$t.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+    <panel>
+      <title>Login attempts by source</title>
+      <table>
+        <search>
+          <query><![CDATA[index=botsv1 sourcetype=stream:http http_method=POST form_data=*username*
+| rex field=form_data "(?i)passw(?:or)?d=(?<password>[^&]+)"
+| stats count AS attempts dc(password) AS unique_passwords by src_ip, dest_ip
+| sort - attempts]]></query>
+          <earliest>$t.earliest$</earliest>
+          <latest>$t.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Files uploaded through web forms</title>
+      <table>
+        <search>
+          <query><![CDATA[index=botsv1 sourcetype=stream:http http_method=POST "multipart/form-data"
+| stats count by src_ip, dest_ip, part_filename{}]]></query>
+          <earliest>$t.earliest$</earliest>
+          <latest>$t.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+    <panel>
+      <title>Rarest processes started (Sysmon Event ID 1)</title>
+      <table>
+        <search>
+          <query><![CDATA[index=botsv1 sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
+| stats count by host, Image
+| sort count
+| head 15]]></query>
+          <earliest>$t.earliest$</earliest>
+          <latest>$t.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+</form>
